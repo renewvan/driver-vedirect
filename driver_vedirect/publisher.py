@@ -10,6 +10,7 @@ re-publisher.
 from __future__ import annotations
 
 import logging
+import time
 from typing import Callable
 
 import paho.mqtt.client as mqtt
@@ -17,6 +18,9 @@ import paho.mqtt.client as mqtt
 from driver_vedirect.config import MqttConfig
 
 logger = logging.getLogger(__name__)
+
+# An unchanged value is resent this often, so history keeps a point and a lost message heals.
+HEARTBEAT_S = 300.0
 
 HEALTH_TOPIC = "renewvan/vedirect/health"
 INFO_TOPIC = "renewvan/vedirect/info"
@@ -37,10 +41,12 @@ class Publisher:
         self._client.on_disconnect = self._on_disconnect
         self._client.on_message = self._on_message
         self._subscriptions: dict[str, Callable[[str], None]] = {}
+        self._sent: dict[str, tuple[str, float]] = {}  # topic -> (payload, monotonic sent-at)
         self.on_connect_hook: Callable[[], None] | None = None  # runs after info and `online`
 
     def _on_connect(self, client, userdata, flags, rc):  # noqa: ANN001
         if rc == 0:
+            self._sent.clear()  # a new connection resends every value once
             logger.info("Connected to MQTT broker %s:%s", self._config.host, self._config.port)
             # Info first, so a consumer that sees `online` always already has it.
             # Retained and never cleared: "offline, last seen vX" depends on it.
@@ -73,6 +79,13 @@ class Publisher:
         self._client.loop_start()
 
     def publish(self, topic: str, payload: str) -> None:
+        """Publish a retained value, skipping one the bus already holds (resent every
+        HEARTBEAT_S): most readings repeat, and every message costs the mobile uplink."""
+        now = time.monotonic()
+        last = self._sent.get(topic)
+        if last is not None and last[0] == payload and now - last[1] < HEARTBEAT_S:
+            return
+        self._sent[topic] = (payload, now)
         self._client.publish(topic, payload=payload, qos=1, retain=True)
 
     def subscribe(self, topic: str, callback: Callable[[str], None]) -> None:
