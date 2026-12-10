@@ -242,3 +242,26 @@ def test_both_alarms_validate_against_the_hub_schemas():
         instance = van.publisher.instance(base)
         assert list(Draft7Validator(schema).iter_errors(instance)) == []
     assert van.publisher.instance(SHUNT_BASE)["starter_voltage_alarm"] == "low"
+
+
+def test_the_hold_starts_again_after_the_device_was_silent():
+    van = Van()
+    van.feed(orion("1230"))
+    van.now += 11
+    van.driver.tick()  # silent: its values are cleared
+
+    van.feed(orion("1230"), after_s=600)  # back, still low: a fresh hold, not 10 minutes of it
+    assert van.alarm() == "ok"
+
+
+def test_switching_the_aux_input_away_from_the_starter_battery_clears_its_reading():
+    van = Van()
+    shunt_feed(van, shunt("12100"))
+    shunt_feed(van, shunt("12100"), after_s=120)
+    assert shunt_value(van, "starter_voltage_alarm") == "low"
+
+    shunt_feed(van, shunt(None), after_s=1)  # aux input now set to midpoint: no `VS`
+
+    assert van.publisher.retained[f"{SHUNT_BASE}/starter_voltage_v"] == ""
+    assert van.publisher.retained[f"{SHUNT_BASE}/starter_voltage_alarm"] == ""
+    assert shunt_value(van, "soc_pct") is not None  # the shunt itself still reports
