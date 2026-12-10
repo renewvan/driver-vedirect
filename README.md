@@ -85,12 +85,25 @@ published.
 
 `charge_state`, `capacity_ah` and `remaining_ah` are deliberately not published.
 
-### Starter-battery alarm
+### Starter battery
 
 Two devices can see the starter battery: the Orion XS (its input side, `input_voltage_v`) and a
-SmartShunt whose aux input is set to "Starter battery" in VictronConnect (`VS`, published as
-`starter_voltage_v`). For each, the driver publishes an alarm next to the voltage:
-`input_voltage_alarm` on the charger, `starter_voltage_alarm` on the battery, `ok` or `low`.
+SmartShunt whose aux input is set to "Starter battery" in VictronConnect (`VS`). Each is also
+published as a `battery` instance of its own with `kind` `starter` (hub ADR 0037), so it is listed
+with the van's batteries and the hub's Starter battery setting can pick it:
+
+| Instance | From | Properties |
+| --- | --- | --- |
+| `battery/<orion id>-input` (name `Orion XS input`) | Orion XS `DC_IN_V` | `driver`, `name`, `kind`, `voltage_v`, `voltage_alarm` |
+| `battery/<shunt id>-aux` (name `SmartShunt aux`) | SmartShunt `VS` | the same |
+
+`<id>` is the device's own instance id (its serial, the shunt's adapter port, or its alias), and
+the name follows a `[device.*] name`. The instance goes silent with its device. The older
+properties (`input_voltage_alarm` on the charger, `starter_voltage_v` and `starter_voltage_alarm`
+on the shunt's battery) are deprecated and still published until every client reads the new
+instances.
+
+The alarm (`voltage_alarm`, and the deprecated properties beside it) is `ok` or `low`.
 
 It turns `low` once the voltage has stayed below `[starter] low_v` (12.4 V, about 75% for a
 lead-acid battery at rest) for `hold_s` (120 s): a cranking dip or one bad reading is shorter. It

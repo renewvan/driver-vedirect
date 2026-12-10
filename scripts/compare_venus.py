@@ -127,7 +127,13 @@ def venus_topics(fixture: dict, venus_repo: Path) -> dict[str, object]:
 def by_entity_property(topics: dict[str, object], side: str) -> dict[tuple[str, str], object]:
     out: dict[tuple[str, str], object] = {}
     ids: dict[str, set[str]] = {}
+    # A starter battery instance (hub ADR 0037) has no Venus counterpart to compare with.
+    starters = {
+        t.rsplit("/", 1)[0] for t, v in topics.items() if t.endswith("/kind") and v == "starter"
+    }
     for topic, value in topics.items():
+        if topic.rsplit("/", 1)[0] in starters:
+            continue
         _, entity, instance, prop = topic.split("/", 3)
         ids.setdefault(entity, set()).add(instance)
         if prop not in IDENTITY:
