@@ -36,6 +36,21 @@ STALE_AFTER_S = 10.0
 _INTERFACE_TAIL = re.compile(r"-(if\d+)-port\d+$")
 
 
+# Where a device reads the starter battery, by entity: the voltage and alarm properties on its own
+# instance (deprecated, hub ADR 0037, kept while clients still read them) and the suffix of the
+# starter battery's own instance id. An alternator charger's input; a battery monitor's aux input.
+_STARTER_INPUTS = {
+    "charger": ("input_voltage_v", "input_voltage_alarm", "input"),
+    "battery": ("starter_voltage_v", "starter_voltage_alarm", "aux"),
+}
+
+
+def _starter_input(entity: str, device: dict) -> tuple[str, str, str] | None:
+    if entity == "charger" and device.get("source") != "alternator":
+        return None
+    return _STARTER_INPUTS.get(entity)
+
+
 def _topic(entity: str, device_id: str, prop: str) -> str:
     return f"renewvan/{entity}/{device_id}/{prop}"
 
@@ -205,6 +220,47 @@ class Driver:
         for prop in sorted(live - values.keys()):
             self._publisher.publish(_topic(entity, serial, prop), "")
             live.discard(prop)
+        self._publish_starter(entity, serial, device, values)
+
+    def _publish_starter(
+        self, entity: str, device_id: str, device: dict, values: dict[str, object]
+    ) -> None:
+        """The starter battery this device reads, as its own `battery` instance with `kind`
+        `starter` (hub ADR 0037): `<id>-input` or `<id>-aux`. It goes silent with the device."""
+        starter = _starter_input(entity, device)
+        if starter is None:
+            return
+        voltage_prop, alarm_prop, suffix = starter
+        starter_id = f"{device_id}-{suffix}"
+        voltage = values.get(voltage_prop)
+        if not isinstance(voltage, (int, float)):
+            self._retire("battery", starter_id)  # it no longer reads it: an aux input switched away
+            return
+        with self._identity_lock:
+            if ("battery", starter_id) not in self._identity:
+                name = self._identity[(entity, device_id)]["name"]
+                props = {"driver": DRIVER_KEY, "name": f"{name} {suffix}", "kind": "starter"}
+                self._identity[("battery", starter_id)] = props
+                for prop, value in props.items():
+                    self._publish("battery", starter_id, prop, value)
+        readings = {"voltage_v": voltage}
+        if alarm_prop in values:
+            readings["voltage_alarm"] = values[alarm_prop]
+        live = self._seen.setdefault(("battery", starter_id), (0.0, set()))[1]
+        self._seen[("battery", starter_id)] = (self._clock(), live)
+        for prop, value in readings.items():
+            self._publish("battery", starter_id, prop, value)
+            live.add(prop)
+
+    def _retire(self, entity: str, device_id: str) -> None:
+        """Clears every retained topic of an instance this Driver no longer publishes."""
+        with self._identity_lock:
+            props = self._identity.pop((entity, device_id), None)
+        if props is None:
+            return
+        live = self._seen.pop((entity, device_id), (0.0, set()))[1]
+        for prop in sorted(set(props) | live):
+            self._publisher.publish(_topic(entity, device_id, prop), "")
 
     def _add_starter_alarm(
         self, entity: str, device_id: str, device: dict, values: dict[str, object]
@@ -212,14 +268,10 @@ class Driver:
         """The starter-battery alarm next to the voltage it watches: an alternator charger's input
         side (`input_voltage_alarm`), or a SmartShunt's aux input on the starter battery
         (`starter_voltage_alarm`). Each device keeps its own hold timer."""
-        if not self._config.starter.enabled:
+        starter = _starter_input(entity, device)
+        if not self._config.starter.enabled or starter is None:
             return
-        if entity == "charger" and device.get("source") == "alternator":
-            voltage_prop, alarm_prop = "input_voltage_v", "input_voltage_alarm"
-        elif entity == "battery":
-            voltage_prop, alarm_prop = "starter_voltage_v", "starter_voltage_alarm"
-        else:
-            return
+        voltage_prop, alarm_prop, _ = starter
         voltage = values.get(voltage_prop)
         if not isinstance(voltage, (int, float)):
             self._starter.pop((entity, device_id), None)  # a later reading starts its own hold

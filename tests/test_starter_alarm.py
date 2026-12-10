@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft7Validator
 
 from driver_vedirect.config import AppConfig, DeviceConfig, MqttConfig, StarterConfig, load_config
 from driver_vedirect.driver import Driver
@@ -244,6 +245,93 @@ def test_both_alarms_validate_against_the_hub_schemas():
     assert van.publisher.instance(SHUNT_BASE)["starter_voltage_alarm"] == "low"
 
 
+# The starter battery as its own `battery` instance, `kind` `starter` (hub ADR 0037).
+BATTERY_SCHEMA = json.loads(
+    (Path(__file__).parent / "fixtures" / "schema" / "battery.schema.json").read_text()
+)
+
+
+def instance(van: Van, starter_id: str) -> dict:
+    """The retained properties of `renewvan/battery/<starter_id>`, as one payload."""
+    prefix = f"renewvan/battery/{starter_id}/"
+    return {
+        topic[len(prefix) :]: json.loads(payload)
+        for topic, payload in van.publisher.retained.items()
+        if topic.startswith(prefix) and payload
+    }
+
+
+def test_the_orion_input_is_published_as_the_starter_battery():
+    van = Van()
+    van.feed(orion("1262"))
+
+    starter = instance(van, "hq2538q7pre-input")
+    assert starter == {
+        "driver": "vedirect",
+        "name": "Orion XS input",
+        "kind": "starter",
+        "voltage_v": pytest.approx(12.62),
+        "voltage_alarm": "ok",
+    }
+    Draft7Validator(BATTERY_SCHEMA).validate(starter)
+
+
+def test_the_starter_instance_carries_the_same_held_alarm():
+    van = Van()
+    van.feed(orion("1230"))
+    van.feed(orion("1230"), after_s=120)
+
+    assert instance(van, "hq2538q7pre-input")["voltage_alarm"] == "low"
+
+
+def test_the_smartshunt_aux_input_is_published_as_the_starter_battery():
+    van = Van()
+    shunt_feed(van, shunt("12610"))
+
+    starter = instance(van, "if02-aux")
+    assert starter["kind"] == "starter"
+    assert starter["name"] == "SmartShunt aux"
+    assert starter["voltage_v"] == pytest.approx(12.61)
+    Draft7Validator(BATTERY_SCHEMA).validate(starter)
+
+
+def test_a_smartshunt_without_the_aux_input_publishes_no_starter_battery():
+    van = Van()
+    shunt_feed(van, shunt(None))
+
+    assert instance(van, "if02-aux") == {}
+
+
+def test_an_ac_charger_publishes_no_starter_battery():
+    van = Van()
+    van.feed(block(PID="0xA330", **{"SER#": "HQ2528UNUHH"}, V="13290", I="0", CS="0"))
+
+    assert instance(van, "hq2528unuhh-input") == {}
+
+
+def test_the_starter_battery_goes_silent_with_its_device_and_keeps_its_identity():
+    van = Van()
+    van.feed(orion("1262"))
+    van.now += 11
+    van.driver.tick()
+
+    assert instance(van, "hq2538q7pre-input") == {
+        "driver": "vedirect",
+        "name": "Orion XS input",
+        "kind": "starter",
+    }
+
+
+def test_the_starter_identity_is_published_again_on_reconnect():
+    van = Van()
+    van.feed(orion("1262"))
+    van.publisher.retained.clear()
+
+    van.driver.on_mqtt_connect()
+
+    assert instance(van, "hq2538q7pre-input")["kind"] == "starter"
+
+
 def test_the_hold_starts_again_after_the_device_was_silent():
     van = Van()
     van.feed(orion("1230"))
@@ -265,3 +353,16 @@ def test_switching_the_aux_input_away_from_the_starter_battery_clears_its_readin
     assert van.publisher.retained[f"{SHUNT_BASE}/starter_voltage_v"] == ""
     assert van.publisher.retained[f"{SHUNT_BASE}/starter_voltage_alarm"] == ""
     assert shunt_value(van, "soc_pct") is not None  # the shunt itself still reports
+
+
+def test_switching_the_aux_input_away_retires_the_starter_battery_instance():
+    van = Van()
+    shunt_feed(van, shunt("12610"))
+    assert instance(van, "if02-aux")["kind"] == "starter"
+
+    shunt_feed(van, shunt(None), after_s=1)
+
+    assert instance(van, "if02-aux") == {}
+    van.publisher.retained.clear()
+    van.driver.on_mqtt_connect()  # nor does a reconnect bring it back
+    assert instance(van, "if02-aux") == {}
