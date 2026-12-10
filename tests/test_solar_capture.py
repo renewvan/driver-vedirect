@@ -14,7 +14,7 @@ from driver_vedirect.driver import Driver
 FIXTURES = Path(__file__).parent / "fixtures"
 SOLAR_SCHEMA = json.loads((FIXTURES / "schema" / "solar.schema.json").read_text())
 CAPTURE = (FIXTURES / "smartsolar-mppt.raw").read_bytes()
-BASE = "renewvan/solar/hq2001qure8"
+BASE = "renewvan/entity/solar/hq2001qure8"
 
 
 class FakePort:

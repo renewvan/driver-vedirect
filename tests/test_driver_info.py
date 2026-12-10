@@ -59,3 +59,10 @@ def test_manifest_validates_against_the_hub_manifest_schema_and_publishes_every_
 
     assert list(Draft7Validator(schema).iter_errors(manifest)) == []
     assert manifest["driver"] == DRIVER_KEY
+
+
+def test_info_and_health_live_under_the_driver_kind() -> None:
+    from driver_vedirect.publisher import HEALTH_TOPIC, INFO_TOPIC
+
+    assert INFO_TOPIC == f"renewvan/driver/{DRIVER_KEY}/info"
+    assert HEALTH_TOPIC == f"renewvan/driver/{DRIVER_KEY}/health"

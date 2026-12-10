@@ -110,7 +110,7 @@ def venus_topics(fixture: dict, venus_repo: Path) -> dict[str, object]:
         if topic == f"N/{PORTAL}/system/0/Batteries":
             mapped = vm.map_batteries(payload)
             pairs += mapped
-            battery_ids += sorted({t.split("/")[2] for t, _ in mapped} - set(battery_ids))
+            battery_ids += sorted({t.split("/")[3] for t, _ in mapped} - set(battery_ids))
         elif topic == f"N/{PORTAL}/system/0/SystemState/State":
             system_state = payload
         elif (parts := vm.split_service_topic(topic, PORTAL)) is not None:
@@ -134,7 +134,7 @@ def by_entity_property(topics: dict[str, object], side: str) -> dict[tuple[str, 
     for topic, value in topics.items():
         if topic.rsplit("/", 1)[0] in starters:
             continue
-        _, entity, instance, prop = topic.split("/", 3)
+        _, _, entity, instance, prop = topic.split("/", 4)
         ids.setdefault(entity, set()).add(instance)
         if prop not in IDENTITY:
             out[(entity, prop)] = value

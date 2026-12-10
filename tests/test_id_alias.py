@@ -29,7 +29,7 @@ def test_alias_publishes_a_charger_under_the_chosen_id_and_nowhere_else(tmp_path
     port = FakePort(blue())
     driver.poll(port)
 
-    charger = publisher.instance("renewvan/charger/shore")
+    charger = publisher.instance("renewvan/entity/charger/shore")
     assert charger["name"] == "Shore charger"  # name keeps working independently
     assert charger["driver"] == "vedirect"
     assert charger["source"] == "ac"
@@ -44,7 +44,7 @@ def test_alias_on_the_serial_less_shunt_is_keyed_by_interface_tail(tmp_path):
 
     publisher = shunt.play(shunt.live(), config=config)
 
-    assert publisher.instance("renewvan/battery/house")["power_w"] == 12
+    assert publisher.instance("renewvan/entity/battery/house")["power_w"] == 12
     assert not any("/if02/" in t for t in publisher.retained)
 
 
@@ -53,13 +53,13 @@ def test_alias_applies_to_stale_clearing(tmp_path):
     publisher, clock = FakePublisher(), FakeClock()
     driver = Driver(publisher, config, clock=clock)
     driver.poll(shunt.NamedPort(shunt.live()))
-    assert publisher.retained["renewvan/battery/house/power_w"] == "12"
+    assert publisher.retained["renewvan/entity/battery/house/power_w"] == "12"
 
     clock.now += STALE_AFTER_S + 1
     driver.tick()
 
-    assert publisher.retained["renewvan/battery/house/power_w"] == ""
-    assert publisher.retained["renewvan/battery/house/driver"] != ""  # identity stays
+    assert publisher.retained["renewvan/entity/battery/house/power_w"] == ""
+    assert publisher.retained["renewvan/entity/battery/house/driver"] != ""  # identity stays
 
 
 def test_alias_applies_to_identity_republish_on_reconnect(tmp_path):
@@ -71,7 +71,7 @@ def test_alias_applies_to_identity_republish_on_reconnect(tmp_path):
 
     driver.on_mqtt_connect()
 
-    assert publisher.instance("renewvan/battery/house")["name"] == "SmartShunt"
+    assert publisher.instance("renewvan/entity/battery/house")["name"] == "SmartShunt"
     assert list(publisher.retained) and all("/house/" in t for t in publisher.retained)
 
 
@@ -115,7 +115,7 @@ def test_alias_colliding_with_another_devices_real_id_refuses_the_second(tmp_pat
         driver.poll(FakePort(blue(**{"SER#": "HQ2"}, V="99000")))
         driver.poll(FakePort(blue(**{"SER#": "HQ1"})))
 
-    assert publisher.instance("renewvan/charger/hq2")["voltage_v"] == pytest.approx(
+    assert publisher.instance("renewvan/entity/charger/hq2")["voltage_v"] == pytest.approx(
         13.29, abs=0.011
     )
     errors = [r for r in caplog.records if r.levelname == "ERROR"]
@@ -131,5 +131,7 @@ def test_collision_is_detected_in_either_arrival_order(tmp_path, caplog):
         driver.poll(FakePort(blue(**{"SER#": "HQ2"}, V="99000")))
         driver.poll(FakePort(blue(**{"SER#": "HQ1"})))
 
-    assert publisher.instance("renewvan/charger/hq2")["voltage_v"] == pytest.approx(99, abs=0.1)
+    assert publisher.instance("renewvan/entity/charger/hq2")["voltage_v"] == pytest.approx(
+        99, abs=0.1
+    )
     assert any(r.levelname == "ERROR" for r in caplog.records)

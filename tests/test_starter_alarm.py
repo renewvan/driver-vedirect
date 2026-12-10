@@ -12,7 +12,7 @@ from driver_vedirect.starter import StarterAlarm
 
 from tests.test_chargers import FakePort, FakePublisher, block
 
-ALARM = "renewvan/charger/hq2538q7pre/input_voltage_alarm"
+ALARM = "renewvan/entity/charger/hq2538q7pre/input_voltage_alarm"
 
 
 def orion(dc_in_v: str, **overrides: str) -> bytes:
@@ -157,7 +157,7 @@ def test_state_machine_restarts_the_hold_after_a_recovery():
 
 
 # The SmartShunt's aux input set to "Starter battery" adds `VS` (mV) to its block.
-SHUNT_BASE = "renewvan/battery/if02"
+SHUNT_BASE = "renewvan/entity/battery/if02"
 
 
 def shunt(vs: str | None) -> bytes:
@@ -252,8 +252,8 @@ BATTERY_SCHEMA = json.loads(
 
 
 def instance(van: Van, starter_id: str) -> dict:
-    """The retained properties of `renewvan/battery/<starter_id>`, as one payload."""
-    prefix = f"renewvan/battery/{starter_id}/"
+    """The retained properties of `renewvan/entity/battery/<starter_id>`, as one payload."""
+    prefix = f"renewvan/entity/battery/{starter_id}/"
     return {
         topic[len(prefix) :]: json.loads(payload)
         for topic, payload in van.publisher.retained.items()

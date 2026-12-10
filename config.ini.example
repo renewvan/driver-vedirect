@@ -15,7 +15,7 @@ host = 192.168.1.10
 ; [device.if02]
 ; name = House battery
 
-; Choose the topic instance id too (renewvan/battery/house/...); a-z, 0-9, - and _ only, unique.
+; Choose the topic instance id too (renewvan/entity/battery/house/...); a-z, 0-9, - and _ only, unique.
 ; Changing it later splits logger history. The key above stays the lookup.
 ; [device.if02]
 ; id = house

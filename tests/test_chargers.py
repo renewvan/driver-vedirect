@@ -13,8 +13,8 @@ FIXTURES = Path(__file__).parent / "fixtures"
 SCHEMA = json.loads((FIXTURES / "schema" / "charger.schema.json").read_text())
 ORION = (FIXTURES / "orion-xs.raw").read_bytes()
 BLUE = (FIXTURES / "blue-smart.raw").read_bytes()
-ORION_BASE = "renewvan/charger/hq2538q7pre"
-BLUE_BASE = "renewvan/charger/hq2528unuhh"
+ORION_BASE = "renewvan/entity/charger/hq2538q7pre"
+BLUE_BASE = "renewvan/entity/charger/hq2528unuhh"
 
 
 class FakePort:
@@ -136,7 +136,7 @@ def test_orion_xs_emergency_charge_is_its_own_state_with_negative_output():
 def test_cs_243_is_not_an_emergency_charge_on_a_solar_controller():
     stream = block(PID="0xA056", **{"SER#": "HQ2001QURE8"}, V="12960", I="0", PPV="0", CS="243")
 
-    solar = play(stream).instance("renewvan/solar/hq2001qure8")
+    solar = play(stream).instance("renewvan/entity/solar/hq2001qure8")
 
     assert solar["charge_state"] == "unknown"
 
