@@ -1,4 +1,4 @@
-"""Publish loop: VE.Direct bytes -> frames -> renewvan/<entity>/<id>/<property>.
+"""Publish loop: VE.Direct bytes -> frames -> renewvan/entity/<entity>/<id>/<property>.
 
 Read-only: nothing is ever written to the device. Tests drive this module through `Driver.poll`
 with a fake port, publisher and clock.
@@ -25,7 +25,8 @@ from driver_vedirect.starter import StarterAlarm
 logger = logging.getLogger(__name__)
 
 # This Driver's key: its repo name minus `driver-`, equal to manifest.json's `driver` and to the
-# `renewvan/<key>/info` segment. Entity instances name it on `renewvan/vedirect/<id>/driver`.
+# `renewvan/driver/<key>/info` segment. Entity instances name it on
+# `renewvan/entity/<entity>/<id>/driver`.
 DRIVER_KEY = "vedirect"
 BAD_FRAME_LOG_INTERVAL_S = 60.0
 # Silence is an invalid reading (hub ADR 0008): see docs/adr/0001-clear-live-values-on-silence.md.
@@ -52,7 +53,7 @@ def _starter_input(entity: str, device: dict) -> tuple[str, str, str] | None:
 
 
 def _topic(entity: str, device_id: str, prop: str) -> str:
-    return f"renewvan/{entity}/{device_id}/{prop}"
+    return f"renewvan/entity/{entity}/{device_id}/{prop}"
 
 
 class Driver:

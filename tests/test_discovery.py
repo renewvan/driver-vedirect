@@ -94,9 +94,9 @@ def test_devices_are_identified_by_serial_not_by_port_and_read_concurrently():
 
     supervisor.step()
 
-    assert pub.get("renewvan/solar/hq1/power_w") == 10
-    assert pub.get("renewvan/solar/hq2/power_w") == 20
-    assert "renewvan/solar/hq3/power_w" not in pub.retained
+    assert pub.get("renewvan/entity/solar/hq1/power_w") == 10
+    assert pub.get("renewvan/entity/solar/hq2/power_w") == 20
+    assert "renewvan/entity/solar/hq3/power_w" not in pub.retained
 
 
 def test_swapping_ports_changes_nothing():
@@ -129,11 +129,11 @@ def test_unplug_and_replug_recovers_with_backoff_and_no_restart():
     world.open_attempts.clear()
     supervisor.step()  # still inside the backoff window
     assert world.open_attempts == []
-    assert pub.get("renewvan/solar/hq1/power_w") == 10
+    assert pub.get("renewvan/entity/solar/hq1/power_w") == 10
 
     clock.now += 1.0
     supervisor.step()
-    assert pub.get("renewvan/solar/hq1/power_w") == 55
+    assert pub.get("renewvan/entity/solar/hq1/power_w") == 55
 
 
 def test_failed_opens_back_off_exponentially_up_to_the_cap():
@@ -165,7 +165,7 @@ def test_one_broken_port_does_not_stop_the_others():
 
     supervisor.step()
 
-    assert pub.get("renewvan/solar/hq2/power_w") == 20
+    assert pub.get("renewvan/entity/solar/hq2/power_w") == 20
 
 
 def test_a_port_that_leaves_the_directory_is_closed_and_forgotten():
@@ -192,5 +192,5 @@ def test_values_of_a_fully_unplugged_adapter_still_go_stale():
     clock.now += 11
     supervisor.step()
 
-    assert pub.retained["renewvan/solar/hq1/power_w"] == ""
-    assert pub.get("renewvan/solar/hq1/driver") == "vedirect"
+    assert pub.retained["renewvan/entity/solar/hq1/power_w"] == ""
+    assert pub.get("renewvan/entity/solar/hq1/driver") == "vedirect"

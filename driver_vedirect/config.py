@@ -33,7 +33,7 @@ class MqttConfig:
 
 @dataclass(frozen=True)
 class DeviceConfig:
-    id: str  # topic path segment, e.g. renewvan/vedirect/<id>/...
+    id: str  # topic path segment, e.g. renewvan/entity/<entity>/<id>/...
     baud: int = 19200
 
 

@@ -109,7 +109,7 @@ def test_a_topic_venus_has_but_v1_neither_publishes_nor_lists_as_a_gap_is_surfac
     assert "Unlisted" not in out  # nothing unlisted for the Orion XS
 
     dump = json.loads((FIXTURES / "venus" / "orion-xs.topics.json").read_text())
-    dump["renewvan/charger/291/time_to_go_s"] = 5
+    dump["renewvan/entity/charger/291/time_to_go_s"] = 5
     path = tmp_path / "dump.json"
     path.write_text(json.dumps(dump))
 

@@ -1,4 +1,4 @@
-"""Driver info: the retained payload published on renewvan/<driver>/info.
+"""Driver info: the retained payload published on renewvan/driver/<driver>/info.
 
 Copied per repo on purpose (no shared package; see renewvan/hub#35). Driver
 info is the static manifest.json plus the build-stamped version and the

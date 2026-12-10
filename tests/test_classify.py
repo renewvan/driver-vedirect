@@ -6,7 +6,7 @@ import logging
 from tests.test_solar_capture import FakeClock, FakePort, FakePublisher, make_config
 from driver_vedirect.driver import Driver
 
-HEALTH = "renewvan/vedirect/health"
+HEALTH = "renewvan/driver/vedirect/health"
 
 
 def block(fields: list[tuple[str, str]]) -> bytes:
@@ -43,7 +43,7 @@ SOLAR = [
 def test_unknown_pid_with_pv_fields_is_published_as_solar():
     publisher, _ = run(block(SOLAR))
 
-    solar = publisher.instance("renewvan/solar/hq0000solar")
+    solar = publisher.instance("renewvan/entity/solar/hq0000solar")
     assert solar["power_w"] == 21
     assert solar["pv_voltage_v"] == 45.07
 
@@ -52,7 +52,7 @@ def test_pv_fields_win_over_every_other_rule():
     fields = SOLAR + [("DC_IN_V", "1300"), ("BMV", "SmartShunt"), ("SOC", "900"), ("CE", "0")]
     publisher, _ = run(block(fields))
 
-    assert publisher.instance("renewvan/solar/hq0000solar")["power_w"] == 21
+    assert publisher.instance("renewvan/entity/solar/hq0000solar")["power_w"] == 21
 
 
 def test_dc_in_v_is_classified_not_unrecognized(caplog):
@@ -68,8 +68,8 @@ def test_dc_in_v_is_classified_not_unrecognized(caplog):
         publisher, _ = run(block(orion))
 
     assert unrecognized(caplog) == []
-    assert publisher.instance("renewvan/solar/hq0000orion") == {}
-    charger = publisher.instance("renewvan/charger/hq0000orion")
+    assert publisher.instance("renewvan/entity/solar/hq0000orion") == {}
+    charger = publisher.instance("renewvan/entity/charger/hq0000orion")
     assert charger["source"] == "alternator"
     assert charger["voltage_v"] == 13.2
     assert charger["input_voltage_v"] == 14.2
@@ -83,8 +83,8 @@ def test_bmv_or_soc_with_ce_is_classified_battery(caplog):
         by_soc_published, _ = run(block(by_soc))
 
     assert unrecognized(caplog) == []
-    assert by_bmv_published.instance("renewvan/battery/vedirect")["voltage_v"] == 12.8
-    battery = by_soc_published.instance("renewvan/battery/vedirect")
+    assert by_bmv_published.instance("renewvan/entity/battery/vedirect")["voltage_v"] == 12.8
+    battery = by_soc_published.instance("renewvan/entity/battery/vedirect")
     assert battery["soc_pct"] == 95.0
     assert battery["voltage_v"] == 12.8
 
@@ -102,7 +102,7 @@ def test_v_i_cs_without_other_markers_is_classified_charger(caplog):
         publisher, _ = run(block(blue))
 
     assert unrecognized(caplog) == []
-    charger = publisher.instance("renewvan/charger/hq0000ac")
+    charger = publisher.instance("renewvan/entity/charger/hq0000ac")
     assert charger["source"] == "ac"
     assert charger["voltage_v"] == 13.8
     assert charger["current_a"] == 5.0

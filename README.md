@@ -27,7 +27,7 @@ table (`pids.json`, `pids.py`), field mapping (`mapping.py`), by-id discovery an
 
 ## Topics published
 
-`renewvan/solar/<serial>/<property>`, retained JSON; `<serial>` is the lowercased `SER#`.
+`renewvan/entity/solar/<serial>/<property>`, retained JSON; `<serial>` is the lowercased `SER#`.
 
 | Property            | Source                                   | Kind     |
 | ------------------- | ---------------------------------------- | -------- |
@@ -40,7 +40,7 @@ table (`pids.json`, `pids.py`), field mapping (`mapping.py`), by-id discovery an
 | `yield_today_wh`    | `H20` (0.01 kWh)                         | live     |
 | `charge_state`      | `CS`, same table as driver-venus         | live     |
 
-`renewvan/charger/<serial>/<property>`: the Orion XS (`source` `alternator`) and Blue Smart AC
+`renewvan/entity/charger/<serial>/<property>`: the Orion XS (`source` `alternator`) and Blue Smart AC
 charger (`source` `ac`).
 
 | Property          | Source                                              | Kind     |
@@ -64,7 +64,7 @@ say which way the energy flows (VictronConnect shows them negative during the ch
 `temperature_c` absent (the charger schema has none). `HC#` is ignored. Frames with a bad
 checksum are dropped; HEX messages interleaved with text blocks are ignored.
 
-### SmartShunt: `renewvan/battery/<id>/<property>`
+### SmartShunt: `renewvan/entity/battery/<id>/<property>`
 
 `<id>` is the lowercased `SER#`; the SmartShunt sends none, so it is the by-id interface tail of its
 port (`...-if02-port0` -> `if02`). That id depends on the cable staying in the same adapter port.
@@ -198,7 +198,7 @@ Blue Smart; readings matched). What is still open is listed below.
 | `[starter]` `clear_v`              | `12.5`                            | clear once it reaches this (V); must be >= `low_v` |
 | `[starter]` `hold_s`               | `120`                             | how long it must stay below `low_v` first (s) |
 | `[device.<id>]` `name`             |                                   | relabel one instance; `<id>` is the lowercased `SER#` or the interface tail (`if02`), any case |
-| `[device.<id>]` `id`               |                                   | publish that device as `renewvan/<entity>/<this id>/...` instead of its serial / interface tail; one topic segment of `a-z`, `0-9`, `-`, `_`; unique across sections |
+| `[device.<id>]` `id`               |                                   | publish that device as `renewvan/entity/<entity>/<this id>/...` instead of its serial / interface tail; one topic segment of `a-z`, `0-9`, `-`, `_`; unique across sections |
 
 Example: give the SmartShunt on adapter port `if02` a friendly topic and label.
 
@@ -208,7 +208,7 @@ id = house
 name = House battery
 ```
 
-It now publishes `renewvan/battery/house/...` (the lookup key stays `if02`; `name` is independent).
+It now publishes `renewvan/entity/battery/house/...` (the lookup key stays `if02`; `name` is independent).
 An invalid or duplicated `id` makes the Driver refuse to start with a message naming the section(s).
 If an alias equals another device's real id of the same entity (say `id = hq2` while a charger
 with serial `HQ2` exists), the device seen first keeps the id; the other one gets one ERROR in the
@@ -331,6 +331,6 @@ to an environment variable. With none set (a checkout run, a local build) Driver
 `manifest.json` (repo root) is the single source of the static fields (`driver` `vedirect`,
 `product`, `source`, `publishes` `battery`/`solar`/`charger`, `manufacturer`, `homepage`);
 `version` and `board_serial` are forbidden in it. The image copies it beside the module. Driver
-info is retained on `renewvan/vedirect/info`, health on `renewvan/vedirect/health` (last will
-`offline`). CI validates the manifest against the hub schema at a pinned ref, and
+info is retained on `renewvan/driver/vedirect/info`, health on
+`renewvan/driver/vedirect/health` (last will `offline`). CI validates the manifest against the hub schema at a pinned ref, and
 `tests/test_driver_info.py` checks it offline against a copy of that schema.

@@ -12,7 +12,7 @@ from tests.test_solar_capture import FakeClock, FakePort, FakePublisher, make_co
 FIXTURES = Path(__file__).parent / "fixtures"
 BATTERY_SCHEMA = json.loads((FIXTURES / "schema" / "battery.schema.json").read_text())
 CAPTURE = (FIXTURES / "smartshunt.raw").read_bytes()
-BASE = "renewvan/battery/if02"
+BASE = "renewvan/entity/battery/if02"
 BY_ID = "/dev/serial/by-id/usb-Duppa_srl_USB_QUADPORT_VE.DIRECT_Du3078cUEF-if02-port0"
 
 
@@ -158,13 +158,13 @@ def test_split_frames_and_hex_interleave_do_not_change_the_result():
 def test_instance_id_is_the_by_id_interface_tail():
     other = BY_ID.replace("-if02-", "-if05-")
 
-    assert play(live(), name=other).instance("renewvan/battery/if05")["power_w"] == 12
+    assert play(live(), name=other).instance("renewvan/entity/battery/if05")["power_w"] == 12
 
 
 def test_serial_number_wins_over_the_interface_tail_when_the_device_sends_one():
     publisher = play(live(**{"SER#": "HQ1234ABCDE"}))
 
-    assert publisher.instance("renewvan/battery/hq1234abcde")["power_w"] == 12
+    assert publisher.instance("renewvan/entity/battery/hq1234abcde")["power_w"] == 12
 
 
 def test_device_section_named_by_interface_tail_sets_the_name(tmp_path):
