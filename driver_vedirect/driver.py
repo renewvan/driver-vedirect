@@ -126,6 +126,8 @@ class Driver:
                 for prop in sorted(live):
                     self._publisher.publish(_topic(entity, device_id, prop), "")
                 live.clear()
+                # The hold measures an unbroken low reading: after a silence it starts again.
+                self._starter.pop((entity, device_id), None)
 
     def _report_bad_frames(self) -> None:
         """Rate-limited (once per minute) warning for blocks dropped on a bad checksum."""
@@ -213,6 +215,11 @@ class Driver:
                 continue
             self._publish(entity, serial, prop, value)
             live.add(prop)
+        # A field the device no longer sends (a SmartShunt's aux input switched away from the
+        # starter battery drops `VS`): the device is alive, so silence will not clear it.
+        for prop in sorted(live - values.keys()):
+            self._publisher.publish(_topic(entity, serial, prop), "")
+            live.discard(prop)
         self._publish_starter(entity, serial, device, values)
 
     def _publish_starter(
@@ -221,11 +228,14 @@ class Driver:
         """The starter battery this device reads, as its own `battery` instance with `kind`
         `starter` (hub ADR 0037): `<id>-input` or `<id>-aux`. It goes silent with the device."""
         starter = _starter_input(entity, device)
-        voltage = values.get(starter[0]) if starter else None
-        if not isinstance(voltage, (int, float)):
+        if starter is None:
             return
         voltage_prop, alarm_prop, suffix = starter
         starter_id = f"{device_id}-{suffix}"
+        voltage = values.get(voltage_prop)
+        if not isinstance(voltage, (int, float)):
+            self._retire("battery", starter_id)  # it no longer reads it: an aux input switched away
+            return
         with self._identity_lock:
             if ("battery", starter_id) not in self._identity:
                 name = self._identity[(entity, device_id)]["name"]
@@ -242,6 +252,16 @@ class Driver:
             self._publish("battery", starter_id, prop, value)
             live.add(prop)
 
+    def _retire(self, entity: str, device_id: str) -> None:
+        """Clears every retained topic of an instance this Driver no longer publishes."""
+        with self._identity_lock:
+            props = self._identity.pop((entity, device_id), None)
+        if props is None:
+            return
+        live = self._seen.pop((entity, device_id), (0.0, set()))[1]
+        for prop in sorted(set(props) | live):
+            self._publisher.publish(_topic(entity, device_id, prop), "")
+
     def _add_starter_alarm(
         self, entity: str, device_id: str, device: dict, values: dict[str, object]
     ) -> None:
@@ -254,6 +274,7 @@ class Driver:
         voltage_prop, alarm_prop, _ = starter
         voltage = values.get(voltage_prop)
         if not isinstance(voltage, (int, float)):
+            self._starter.pop((entity, device_id), None)  # a later reading starts its own hold
             return
         alarm = self._starter.setdefault((entity, device_id), StarterAlarm(self._config.starter))
         values[alarm_prop] = alarm.update(voltage, self._clock())

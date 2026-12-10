@@ -330,3 +330,39 @@ def test_the_starter_identity_is_published_again_on_reconnect():
     van.driver.on_mqtt_connect()
 
     assert instance(van, "hq2538q7pre-input")["kind"] == "starter"
+
+
+def test_the_hold_starts_again_after_the_device_was_silent():
+    van = Van()
+    van.feed(orion("1230"))
+    van.now += 11
+    van.driver.tick()  # silent: its values are cleared
+
+    van.feed(orion("1230"), after_s=600)  # back, still low: a fresh hold, not 10 minutes of it
+    assert van.alarm() == "ok"
+
+
+def test_switching_the_aux_input_away_from_the_starter_battery_clears_its_reading():
+    van = Van()
+    shunt_feed(van, shunt("12100"))
+    shunt_feed(van, shunt("12100"), after_s=120)
+    assert shunt_value(van, "starter_voltage_alarm") == "low"
+
+    shunt_feed(van, shunt(None), after_s=1)  # aux input now set to midpoint: no `VS`
+
+    assert van.publisher.retained[f"{SHUNT_BASE}/starter_voltage_v"] == ""
+    assert van.publisher.retained[f"{SHUNT_BASE}/starter_voltage_alarm"] == ""
+    assert shunt_value(van, "soc_pct") is not None  # the shunt itself still reports
+
+
+def test_switching_the_aux_input_away_retires_the_starter_battery_instance():
+    van = Van()
+    shunt_feed(van, shunt("12610"))
+    assert instance(van, "if02-aux")["kind"] == "starter"
+
+    shunt_feed(van, shunt(None), after_s=1)
+
+    assert instance(van, "if02-aux") == {}
+    van.publisher.retained.clear()
+    van.driver.on_mqtt_connect()  # nor does a reconnect bring it back
+    assert instance(van, "if02-aux") == {}
