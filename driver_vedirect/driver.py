@@ -71,6 +71,8 @@ class Driver:
         self._identity_lock = threading.Lock()
         # (entity, id) -> [last valid frame time, live properties currently published]
         self._seen: dict[tuple[str, str], tuple[float, set[str]]] = {}
+        # Devices whose readings were cleared for silence, logged again when they report.
+        self._silent: set[tuple[str, str]] = set()
         self._warned_ports: set[str | int] = set()
         self._noted_unverified: set[str] = set()
         self._last_err: dict[str, str] = {}
@@ -128,6 +130,24 @@ class Driver:
                 live.clear()
                 # The hold measures an unbroken low reading: after a silence it starts again.
                 self._starter.pop((entity, device_id), None)
+                # A starter battery instance is read by the device logged here: logged once, as it.
+                if self._identity_of(entity, device_id).get("kind") == "starter":
+                    continue
+                self._silent.add((entity, device_id))
+                logger.warning(
+                    "%s %s (%s) sent nothing for %.0f s; cleared its readings",
+                    entity,
+                    device_id,
+                    self._name_of(entity, device_id),
+                    now - last,
+                )
+
+    def _identity_of(self, entity: str, device_id: str) -> dict[str, str]:
+        with self._identity_lock:
+            return dict(self._identity.get((entity, device_id), {}))
+
+    def _name_of(self, entity: str, device_id: str) -> str:
+        return self._identity_of(entity, device_id).get("name", "?")
 
     def _report_bad_frames(self) -> None:
         """Rate-limited (once per minute) warning for blocks dropped on a bad checksum."""
@@ -205,7 +225,16 @@ class Driver:
         if not values:  # nothing readable: the block does not prove the device is alive
             return
         self._add_starter_alarm(entity, serial, device, values)
-        live = self._seen.setdefault((entity, serial), (0.0, set()))[1]
+        last, live = self._seen.setdefault((entity, serial), (0.0, set()))
+        if (entity, serial) in self._silent:
+            self._silent.discard((entity, serial))
+            logger.info(
+                "%s %s (%s) is reporting again after %.0f s of silence",
+                entity,
+                serial,
+                self._name_of(entity, serial),
+                self._clock() - last,
+            )
         self._seen[(entity, serial)] = (self._clock(), live)
         for prop, value in values.items():
             if value is None:  # no estimate / no probe (TTG -1, T ---): clear an earlier value

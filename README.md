@@ -122,7 +122,10 @@ including 11 (power supply) and 245 (starting up), is `unknown`.
 
 After 10 s without a valid frame for a device, its live properties are cleared with empty
 retained payloads; `driver`, `name`, `source` and the Driver's health stay, so "unplugged" is
-distinguishable from "never existed". The next valid block republishes them. See
+distinguishable from "never existed". The next valid block republishes them. Both are logged
+(`docker logs renewvan-vedirect`): a warning when a device's readings are cleared
+(`battery hq2311m66gk (SmartShunt 500A) sent nothing for 10 s; cleared its readings`) and an
+info line when it reports again, with how long it was silent. See
 `docs/adr/0001-clear-live-values-on-silence.md` and hub ADR 0008.
 
 ## Topics v1 does not match
