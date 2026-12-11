@@ -329,7 +329,7 @@ to an environment variable. With none set (a checkout run, a local build) Driver
 ## Driver info
 
 `manifest.json` (repo root) is the single source of the static fields (`driver` `vedirect`,
-`product`, `source`, `publishes` `battery`/`solar`/`charger`, `manufacturer`, `homepage`);
+`product`, `source`, `publishes` `battery`/`solar`/`charger`, `manufacturer`);
 `version` and `board_serial` are forbidden in it. The image copies it beside the module. Driver
 info is retained on `renewvan/driver/vedirect/info`, health on
 `renewvan/driver/vedirect/health` (last will `offline`). CI validates the manifest against the hub schema at a pinned ref, and
