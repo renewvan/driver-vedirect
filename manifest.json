@@ -1,8 +1,7 @@
 {
   "driver": "vedirect",
   "product": "Victron VE.Direct",
-  "source": "Victron over VE.Direct on USB serial",
   "publishes": ["battery", "solar", "charger"],
   "manufacturer": "renewvan",
-  "homepage": "https://github.com/renewvan/driver-vedirect"
+  "source": "https://github.com/renewvan/driver-vedirect"
 }
